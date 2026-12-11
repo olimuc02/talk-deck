@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Talk Deck</title>
+<meta name="description" content="A conversation card game with 500 questions in five levels. Pick a level, draw a random card, mark it asked so it never comes back.">
+<meta name="theme-color" content="#14213d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23ffd166' transform='rotate(-10 32 32)'/%3E%3Crect x='14' y='8' width='36' height='48' rx='6' fill='%23fff' stroke='%2314213d' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE playful but warm, one table, one card at a time
+   IDEA a stack of conversation cards on a coloured table; the table colour deepens as the level gets more personal
+   PICTURE the big card itself, with the deck stacked behind it showing how many are left
+   COLOUR table colour per level (sun, coral, teal, rose, night), white card, ink #14213d
+   TYPE Fraunces 600 for the question, Inter for controls
+   LAYOUT laptop: level tabs on top, card centred large, actions below, asked list in a side drawer; phone: same stack, full width */
+:root{--ink:#14213d;--card:#ffffff;--t:#ffb703;--t2:#fb8500;--txt:#14213d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;color:var(--txt);background:var(--t);transition:background .5s;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body[data-l="1"]{--t:#ffc94a;--t2:#f4a300;--txt:#14213d}
+body[data-l="2"]{--t:#ff8a65;--t2:#e8613a;--txt:#2a0f05}
+body[data-l="3"]{--t:#2bb3a3;--t2:#17897c;--txt:#04201d}
+body[data-l="4"]{--t:#e75a7c;--t2:#c23b5d;--txt:#fff}
+body[data-l="5"]{--t:#1d2b53;--t2:#121b38;--txt:#fff}
+body[data-l="all"]{--t:#6c5ce7;--t2:#5140c9;--txt:#fff}
+.app{max-width:960px;margin:0 auto;padding:16px max(4vw,16px) 28px;min-height:100%;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font:600 26px/1 Fraunces,Georgia,serif;margin:0;letter-spacing:-.02em;margin-right:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:0;border-radius:99px;padding:10px 15px;min-height:44px;font:600 15px Inter,sans-serif;cursor:pointer;background:rgba(255,255,255,.28);color:var(--txt)}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 3px 0 var(--t2)}
+.lvinfo{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+.lvinfo h2{font:600 clamp(24px,4vw,34px)/1.1 Fraunces,Georgia,serif;margin:0;letter-spacing:-.02em}
+.lvinfo p{margin:4px 0 0;opacity:.85}
+.count{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--card);transition:width .4s}
+.table{position:relative;flex:1;display:grid;place-items:center;min-height:min(62svh,520px);padding:18px 0}
+.deck{position:absolute;width:min(560px,92%);aspect-ratio:5/3.4;border-radius:22px;background:var(--card);opacity:.45}
+.deck.d1{transform:rotate(-4deg) translate(-8px,10px)}
+.deck.d2{transform:rotate(3deg) translate(10px,16px);opacity:.3}
+.card{position:relative;width:min(560px,92%);aspect-ratio:5/3.4;min-height:300px;border-radius:22px;background:var(--card);color:var(--ink);padding:clamp(22px,4vw,40px);display:flex;flex-direction:column;box-shadow:0 18px 0 -6px var(--t2),0 30px 50px rgba(0,0,0,.18);cursor:pointer;border:0;text-align:left;font:inherit}
+.card .top,.card .bot{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;color:#5b6375}
+.card .q{flex:1;display:flex;align-items:center;font:600 clamp(24px,4.2vw,38px)/1.18 Fraunces,Georgia,serif;letter-spacing:-.015em;text-wrap:balance;padding:14px 0}
+.card .dot{width:12px;height:12px;border-radius:50%;background:var(--lc,var(--t));display:inline-block;margin-right:8px;vertical-align:-1px}
+.card.asked .bot b{color:#1a8f4c}
+.card.in{animation:deal .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes deal{from{transform:translateY(40px) rotate(6deg);opacity:0}to{transform:none;opacity:1}}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:10px;max-width:560px;width:100%;margin:0 auto}
+.btn{border:0;border-radius:14px;min-height:54px;padding:12px 16px;font:600 16px Inter,sans-serif;cursor:pointer;background:rgba(255,255,255,.28);color:var(--txt)}
+.btn.main{background:var(--ink);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+body[data-l="5"] .btn.main,body[data-l="4"] .btn.main,body[data-l="all"] .btn.main{background:#fff;color:var(--ink)}
+.btn:active{transform:translateY(2px)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+body[data-l="4"] button:focus-visible,body[data-l="5"] button:focus-visible,body[data-l="all"] button:focus-visible{outline-color:#fff}
+.hint{text-align:center;font-size:14px;opacity:.8;margin:0}
+.link{background:none;border:0;color:var(--txt);font:600 15px Inter,sans-serif;text-decoration:underline;cursor:pointer;min-height:44px;padding:0 6px}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(420px,100%);background:#fff;color:var(--ink);box-shadow:-20px 0 60px rgba(0,0,0,.25);transform:translateX(105%);transition:transform .3s,visibility .3s;visibility:hidden;z-index:9;display:flex;flex-direction:column}
+.drawer.open{transform:none;visibility:visible}
+.drawer header{padding:18px 18px 10px;border-bottom:1px solid #e6e8ee}
+.drawer h3{font:600 22px Fraunces,Georgia,serif;margin:0;margin-right:auto}
+.drawer .list{overflow-y:auto;padding:8px 18px 24px;flex:1}
+.drawer .item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid #eef0f4}
+.drawer .num{font-size:13px;font-weight:600;color:#5b6375;white-space:nowrap;padding-top:2px}
+.drawer .undo{border:1px solid #d5d9e2;background:#fff;border-radius:10px;padding:6px 10px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px;color:var(--ink)}
+.drawer .empty{color:#5b6375;padding:20px 0}
+.drawer .foot{padding:12px 18px;border-top:1px solid #e6e8ee;display:flex;gap:8px;flex-wrap:wrap}
+.drawer .foot button{flex:1;min-height:44px;border-radius:10px;border:1px solid #d5d9e2;background:#fff;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--ink)}
+.drawer .foot button.warn{color:#b42318;border-color:#f1c0bb}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:8;display:none}
+.scrim.open{display:block}
+.confirm{display:none;padding:10px 18px;background:#fff4f2;color:#b42318;font-size:14px}
+.confirm.open{display:block}
+.confirm button{margin:8px 8px 0 0}
+.done{text-align:center;max-width:420px}
+.done b{display:block;font:600 30px/1.15 Fraunces,Georgia,serif;margin-bottom:8px}
+@media(max-width:600px){h1{font-size:22px}.tabs{width:100%}.tabs button{flex:1;padding:10px 6px}.acts{grid-template-columns:1fr 1fr}.acts .main{grid-column:1/-1;order:-1}.card{aspect-ratio:auto;min-height:340px}.deck{aspect-ratio:auto;height:340px}}
+@media(prefers-reduced-motion:reduce){.card.in{animation:none}body,.drawer,.bar i{transition:none}}
+</style>
+</head>
+<body data-l="1">
+<div class="app">
+ <header>
+  <h1>Talk Deck</h1>
+  <button class="link" id="openAsked">Asked (0)</button>
+ </header>
+ <nav class="tabs" id="tabs" aria-label="Level"></nav>
+ <section class="lvinfo"><div><h2 id="lvName"></h2><p id="lvSub"></p></div><span class="count" id="count"></span></section>
+ <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+ <main class="table" id="table"></main>
+ <div class="acts">
+  <button class="btn" id="skip">Skip</button>
+  <button class="btn main" id="draw">Draw A Card</button>
+  <button class="btn" id="asked">Mark Asked ✓</button>
+ </div>
+ <p class="hint">Tap the card or press Space to draw. "Mark Asked" retires the card for good. "Skip" puts it back in the deck.</p>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Asked questions">
+ <header><h3>Asked Questions</h3><button class="link" id="closeAsked" style="color:var(--ink)">Close</button></header>
+ <div class="confirm" id="confirm"><span id="confirmText"></span><br><button class="undo" id="yes">Yes, Bring Them Back</button><button class="undo" id="no">Cancel</button></div>
+ <div class="list" id="list"></div>
+ <div class="foot"><button id="resetLevel" class="warn">Reset This Level</button><button id="resetAll" class="warn">Reset Everything</button></div>
+</aside>
+
+<script>
+{
+const LEVELS=[
+{n:1,name:"Breaking The Ice",sub:"Fun, casual and random. Getting comfortable and finding things to laugh about.",c:"#f4a300",q:`What's the most random thing that made you laugh this week?
+What's your current favorite song?
+What's your most controversial food opinion?
+If your life had a theme song, what would it be?
+What's one app you spend way too much time on?
+What's your favorite time of day?
+Would you rather live by the beach or in a big city?
+What's a movie you think everyone should watch?
+What's your most-used emoji?
+What's your biggest irrational fear?
+If you could teleport anywhere right now, where would you go?
+What's a food you could eat every single day?
+What's the funniest thing that happened at school?
+What's your favorite holiday?
+Are you more of a morning person or a night owl?
+What's a trend you wish would come back?
+What's a trend you wish would disappear?
+If you could have any superpower, what would it be?
+What's your favorite childhood cartoon?
+What's something you find weirdly satisfying?
+What's the last thing you took a screenshot of?
+What's your dream vacation?
+What's a song you know every word to?
+What's your favorite way to spend a rainy day?
+What's the weirdest thing you've ever eaten?
+Would you rather be famous or extremely wealthy but anonymous?
+What's your favorite smell?
+What's a small inconvenience that annoys you way too much?
+What's your favorite season?
+What's something you would never spend money on?
+What's your favorite school subject, if you had to choose?
+What's the funniest nickname you've ever had?
+If you could eat dinner with any fictional character, who would it be?
+What's a YouTube channel you could watch for hours?
+What's the best purchase you've ever made?
+Would you rather go camping or stay at a luxury hotel?
+What's your favorite thing to order at a restaurant?
+What's a random fact you know?
+What's something you are surprisingly competitive about?
+If you could switch lives with someone for a day, who would it be?
+What's your favorite kind of weather?
+What's a game you never get tired of playing?
+What's something you think is overrated?
+What's something you think is underrated?
+What's your favorite memory from elementary school?
+What's the funniest thing you've seen online recently?
+What's your ideal weekend?
+What's one thing you always have in your backpack?
+If you could instantly speak another language, which one?
+What's something you wish your school had?
+What's the most random thing on your bucket list?
+What's your favorite ice cream flavor?
+Would you rather have unlimited free travel or unlimited free food?
+What's your favorite board game or card game?
+What's one thing you would buy if someone gave you $1,000?
+What's a song that immediately improves your mood?
+What's your favorite thing about where you live?
+What's the best compliment you've ever received?
+What's something you could talk about for hours?
+What's your favorite way to procrastinate?
+If you had to delete all but three apps, which would stay?
+What's your favorite childhood memory involving friends?
+What's the most spontaneous thing you've ever done?
+What's a random skill you wish you had?
+What's your dream concert to attend?
+What's your favorite kind of pizza?
+Would you rather have a personal chef or a personal driver?
+What's something you loved as a kid but don't anymore?
+What's your favorite thing to do when you're bored?
+What's the funniest excuse you've ever heard?
+What's one thing you would bring to a deserted island?
+What's your favorite type of animal?
+If you opened a business tomorrow, what would it be?
+What's a fictional world you'd love to visit?
+What's the best gift you've ever received?
+What's something that instantly makes a person funny to you?
+What's your favorite memory from this school year?
+Would you rather have a rewind button or a pause button for life?
+What's something you would love to learn?
+What's your favorite thing about weekends?
+What's one thing you always forget?
+What's your favorite fast-food restaurant?
+If you could design your own bedroom, what would it look like?
+What's the best advice you've ever heard?
+What's something you think should be taught in school?
+What's your favorite thing to do with your friends?
+What's a random purchase you've regretted?
+What's the funniest thing your family does?
+If you could attend any event in history, what would it be?
+What's one thing you would never do for money?
+What's your favorite photo on your phone?
+What's a place you want to visit before you turn 25?
+What's the best thing about being your age?
+What's one thing you wish adults understood about teenagers?
+What's your favorite kind of dessert?
+What's something you think you could beat most people at?
+What's a memory that always makes you smile?
+If you could have any animal as a pet, what would you choose?
+What's one thing you are looking forward to?
+If you could ask me one completely random question, what would it be?`},
+{n:2,name:"Personality & Getting To Know You",sub:"Habits, opinions and personality. Who someone really is behind their social media profile.",c:"#e8613a",q:`Do you think people see you differently than you see yourself?
+What's something people often misunderstand about you?
+Are you naturally outgoing or more reserved?
+What's one personality trait you're proud of?
+What's a personality trait you'd like to improve?
+Do you make decisions with your heart or your head?
+Are you someone who overthinks conversations afterward?
+What's something you pretend not to care about but actually do?
+Do you prefer having a few close friends or a big friend group?
+What's something that makes you feel confident?
+Are you more organized or spontaneous?
+What's something that instantly puts you in a bad mood?
+Do you find it easier to talk in person or over text?
+What's one thing you wish people noticed about you?
+Are you good at keeping secrets?
+What's something you take very seriously?
+What's something you never take seriously?
+Do you think you're more like your mom or your dad?
+What's one thing you wish you were better at expressing?
+Are you someone who forgives easily?
+What's something that makes you feel awkward?
+Do you enjoy being the center of attention?
+What's one thing you wish you could stop overthinking?
+What's something you're more sensitive about than people realize?
+Do you prefer being complimented on your appearance or personality?
+What's something that makes you immediately respect someone?
+Are you more logical or emotional?
+What's one habit you want to develop?
+What's a habit you wish you could break?
+Do you think first impressions are usually accurate?
+What's something you're secretly proud of?
+When you're stressed, what do you usually do?
+What's something you find difficult to say no to?
+Are you more of a listener or a storyteller?
+What's something that makes you feel misunderstood?
+Do you prefer making plans or figuring things out as you go?
+What's one thing that can instantly change your opinion of someone?
+What's something you wish you had more courage to do?
+Do you think you're a good judge of character?
+What's one thing you would never change about your personality?
+Are you more comfortable expressing yourself through words or actions?
+What's something you find attractive about someone's personality?
+Do you care more about what people think or what you think of yourself?
+What's something that makes you feel appreciated?
+What's one thing you wish you could tell people more often?
+Do you prefer deep conversations or playful conversations?
+What's your biggest pet peeve in a friendship?
+What's something you find difficult to understand about other people?
+Do you think you're more mature or immature for your age?
+What's one thing you wish people would stop assuming about you?
+What's something you do when nobody is watching?
+Are you someone who likes having a routine?
+What's a quality you admire in other people?
+What's something you find intimidating?
+Do you usually follow your instincts?
+What's something you are very particular about?
+Do you think you are more confident online or in person?
+What's something you wish you could be more honest about?
+Are you good at recognizing when someone is upset?
+What's one thing that makes you feel instantly comfortable around someone?
+Do you prefer giving advice or receiving it?
+What's something you have changed your mind about recently?
+What's one thing you wish you could do without feeling embarrassed?
+What's a misconception people have about your generation?
+Do you think your personality changes depending on who you're with?
+What's something that makes you feel genuinely respected?
+Are you someone who likes to compete?
+What's a compliment you have trouble accepting?
+What's something you wish you could explain better?
+Do you find it easy to make new friends?
+What's something you think you are unusually good at noticing?
+What's one thing that makes you lose patience?
+Are you more likely to speak your mind or keep the peace?
+What's something you wish people asked you about?
+What do you think is your most underrated quality?
+What's something you used to believe about yourself that isn't true anymore?
+Do you prefer being understood or being agreed with?
+What's something that makes you feel like an outsider?
+What's one thing you would like to be remembered for?
+Are you more adventurous than people think?
+What's something you wish you worried about less?
+What's your biggest strength when it comes to friendships?
+What's your biggest weakness when it comes to friendships?
+Do you think you are easy to get to know?
+What's something that makes you feel proud of your generation?
+What's something about yourself that surprises people?
+Do you find it easier to trust actions or words?
+What's something you wish you could spend more time doing?
+What's a quality you admire but don't naturally have?
+When do you feel most confident?
+What's something that makes you feel left out?
+Do you think you're good at communicating?
+What's one thing you wish you could change about your daily routine?
+What's something you have learned from a mistake?
+What's something you would defend even if everyone disagreed?
+What's one thing you wish you were less afraid of?
+Do you think you are more optimistic or realistic?
+What's something you find beautiful that other people overlook?
+What's one thing you want people to understand about your personality?
+What's something about you that I probably wouldn't guess?`},
+{n:3,name:"Friendship, Memories & Life",sub:"Stories and meaningful conversations. Moving beyond small talk into each other's experiences.",c:"#17897c",q:`What's a childhood memory you wish you could revisit?
+Who was your first real best friend?
+What's one friendship that changed your life?
+What's the nicest thing a friend has ever done for you?
+Have you ever met someone who changed your perspective on life?
+What's a memory you wish you had recorded?
+What's one moment from your childhood that shaped you?
+Have you ever lost touch with someone you wish you still talked to?
+What's the most meaningful conversation you've ever had?
+Who is someone you can always count on?
+What's something you wish you had appreciated more when you were younger?
+Have you ever felt like you were in the right place at the right time?
+What's a moment when you felt genuinely understood?
+What's one experience you think everyone should have?
+What's something you've never told most of your friends?
+What's a lesson you learned the hard way?
+Have you ever had to walk away from a friendship?
+What's something you miss about being a little kid?
+What's a moment you wish you could freeze in time?
+Who has influenced the person you are today the most?
+What's something that made you grow up a little faster?
+What's a tradition you hope you never lose?
+What's a moment when you surprised yourself?
+Have you ever changed your opinion about someone after getting to know them?
+What's one thing you wish you had done differently last year?
+What's the most memorable compliment someone has given you?
+What's something you learned from your closest friend?
+What's a place that holds special memories for you?
+What's something you wish you could tell someone from your past?
+When was the last time you laughed so hard you couldn't breathe?
+What's something you've experienced that made you appreciate life more?
+Who do you wish you could spend one more day with?
+What's a time when someone believed in you before you believed in yourself?
+What's one memory that explains a lot about who you are?
+Have you ever felt lonely even when surrounded by people?
+What's something you wish you could thank someone for?
+What's the most important thing you've learned from your family?
+What's one experience that made you more independent?
+What's something you thought would matter forever but doesn't anymore?
+What's a moment when you felt truly proud of a friend?
+What's one thing you hope your friends never forget about you?
+Have you ever reconnected with someone and felt like no time had passed?
+What's something you wish you had known before starting high school?
+What's one memory from school that you think you'll remember forever?
+What's something you wish you could experience with your friends again?
+Have you ever had a conversation that completely changed your day?
+What's one thing you have learned about kindness?
+What's the biggest way you've changed in the last two years?
+What's something that makes a place feel like home?
+What's one thing you hope never changes about your family?
+Have you ever been afraid to lose a friendship?
+What's something you wish you could relive just once?
+What's one thing someone did for you that they probably don't realize mattered?
+What's a difficult situation that taught you something important?
+What's one thing you wish you could tell your younger self?
+Who is someone you admire but have never told?
+What's a moment when you felt like you belonged?
+What's something you wish people remembered about your childhood?
+What's one thing you have learned about growing up?
+What's a small moment that ended up meaning a lot?
+What's something you used to be afraid of that you aren't anymore?
+What's a friendship quality you didn't appreciate until you got older?
+What's one thing that makes you nostalgic?
+What's a moment you wish your family could have witnessed?
+Have you ever had to start over?
+What's something you wish you had said before it was too late?
+What's a time when someone showed you unexpected kindness?
+What's something you hope to experience with your future friends?
+What's one thing you think your friends would say is your best quality?
+What's a memory that makes you emotional?
+What's something you have learned about handling disappointment?
+What's a time you felt like you were exactly where you were supposed to be?
+What's one thing you wish you could ask your grandparents?
+What's something that makes you feel connected to your past?
+What's one thing you hope your future self remembers about being a teenager?
+Have you ever felt like someone came into your life at exactly the right time?
+What's something you wish you could experience with someone special?
+What's one thing you have learned about friendship that school doesn't teach?
+What's a memory you associate with a particular song?
+What's something you wish you could do more often with the people you love?
+What's one time you were proud of someone else?
+What's something you learned from a person you didn't particularly like?
+What's one thing you wish people understood about your family?
+What's a time when you had to be brave?
+What's a moment when you realized someone really cared about you?
+What's something you hope to accomplish with your closest friends?
+What's a memory you wish you could share with someone who wasn't there?
+What's one thing you have learned about forgiveness?
+What's a time you felt like you had finally found your people?
+What's something you wish you had more pictures of?
+What's a lesson you learned from a friendship ending?
+What's something you hope to tell your children someday?
+What's one experience that made you appreciate your parents?
+What's something you want to do before you graduate?
+What's one thing you hope people feel when they're around you?
+What's a memory that always makes you feel safe?
+What's something you wish you could tell your future self?
+What's one thing you have learned about being a good friend?
+What's a moment that made you realize how quickly life changes?
+If you could revisit one chapter of your life, which would it be?`},
+{n:4,name:"Crushes, Chemistry & Flirting",sub:"Playful and romantic. For when there might be something more than friendship.",c:"#c23b5d",q:`What's the first thing you notice about someone you're attracted to?
+Do you believe in love at first sight?
+What's your idea of a perfect first date?
+What's a small gesture that would make you smile all day?
+Do you prefer someone who makes you laugh or someone who makes you think?
+What's your biggest green flag in someone you're dating?
+What's your biggest red flag?
+Do you think the best relationships start as friendships?
+What's more romantic: a handwritten letter or a thoughtful text?
+What's something that makes someone instantly more attractive?
+Do you like someone who is a little shy or very confident?
+What's your favorite kind of compliment?
+Would you rather have a spontaneous adventure or a planned romantic date?
+What's something someone could remember about you that would make you feel special?
+Do you prefer calling or texting someone you like?
+What's your favorite way to spend time with someone you like?
+Do you think flirting should be obvious or subtle?
+What's the sweetest thing someone has ever done for you?
+What's something that makes you nervous around a crush?
+Do you think you can tell when someone likes you?
+What's your ideal way to spend Valentine's Day?
+What's more meaningful: someone saying they miss you or showing it?
+Would you rather receive flowers or a playlist made just for you?
+What's a date idea that sounds simple but perfect?
+Do you find confidence attractive?
+What's something that makes a conversation unforgettable?
+What's your favorite kind of romantic movie?
+What's more important: having similar interests or similar values?
+What's something you would find cute but probably wouldn't admit?
+Do you like when someone remembers little details about you?
+What's the difference between liking someone and actually caring about them?
+Would you rather go on a coffee date or a sunset walk?
+What's a romantic gesture that is underrated?
+What's something that would make you feel comfortable on a first date?
+Do you prefer someone who teases you playfully or someone who gives lots of compliments?
+What's your biggest dating ick?
+Do you think two people can have chemistry through texting alone?
+What's something you would love to experience with a future partner?
+What's the most thoughtful gift someone could give you?
+What's more attractive: a great sense of humor or a great sense of style?
+Would you rather have a long conversation or a comfortable silence with someone?
+What's something that makes you feel butterflies?
+Do you think making the first move is scary?
+What's your idea of a perfect evening with someone special?
+What's one quality you hope your future partner has?
+Would you rather be surprised with a date or help plan it?
+What's something that makes someone stand out in a crowded room?
+Do you think opposites attract?
+What's your favorite way to show someone you care?
+What's something you find attractive that most people overlook?
+Would you rather have someone write you a song or dedicate one to you?
+What's a question you would love a crush to ask you?
+What's something that makes you feel special without costing money?
+Do you prefer cute nicknames or using someone's actual name?
+What's a little thing that can make you think about someone all day?
+What's your favorite kind of couple activity?
+Would you rather share your favorite songs or your favorite memories with someone?
+What's something you think makes a first date successful?
+Do you think you can fall for someone's personality before their appearance?
+What's more meaningful: a surprise visit or a thoughtful message?
+What's a romantic cliché you secretly love?
+What's one thing you would want someone to know before dating you?
+Do you think relationships need constant communication?
+What's something you would consider a perfect anniversary gift?
+What's the best way to cheer you up when you're having a bad day?
+Would you rather watch the stars together or watch a movie together?
+What's a song that reminds you of falling for someone?
+What's something you would be nervous to do in front of someone you like?
+What's more important: emotional connection or shared interests?
+What's one thing that makes someone easy to talk to?
+Do you think a relationship should feel exciting, peaceful, or both?
+What's a little tradition you would want to create with someone?
+Would you rather receive a good morning text or a goodnight text?
+What's something that makes you feel appreciated in a relationship?
+What's your idea of a really meaningful conversation with a crush?
+Do you think being best friends is important in a relationship?
+What's something you would love someone to notice about you?
+What's more attractive: ambition or kindness?
+What's something you would want to do on a spontaneous date?
+What's one thing that makes you feel comfortable opening up to someone?
+Do you prefer playful flirting or serious conversations?
+What's a romantic scene from a movie that you wish happened in real life?
+What's something you would love to experience for the first time with someone?
+Would you rather travel together or build a cozy home together?
+What's one thing that can make you develop feelings for someone?
+What's the nicest thing someone could say to you?
+Do you think timing matters when two people like each other?
+What's a sign that someone genuinely cares about you?
+What's something you would want to do together before graduation?
+What's your favorite way to make someone feel special?
+Would you rather have a deep conversation in the car or a long walk together?
+What's one thing that would make you feel secure in a relationship?
+What's something you think people misunderstand about dating?
+Do you think it's possible to like someone and still be afraid of a relationship?
+What's a quality that makes someone unforgettable?
+What's something you would never want to fake in a relationship?
+What's one thing that makes you feel emotionally close to someone?
+What's something you would want your future partner to know about your dreams?
+What's one question you've been too nervous to ask someone you like?
+What's something about me that you're curious to know?`},
+{n:5,name:"Deep Connection & The Future",sub:"Vulnerability, values and dreams. For when both people feel comfortable opening up.",c:"#1d2b53",q:`What does happiness genuinely mean to you?
+What kind of person do you hope to become?
+What's something you're afraid of when you think about the future?
+What's one value you would never compromise?
+What does loyalty mean to you?
+What's something you wish people understood about your heart?
+Do you think people come into our lives for a reason?
+What's something you are still learning to accept about yourself?
+What makes you feel truly loved?
+What's something you hope never changes about you?
+What's your biggest dream that you haven't told many people about?
+What does a successful life look like to you?
+What's something you wish you could be more open about?
+What does trust mean to you?
+What's one thing you are afraid people might misunderstand about you?
+When do you feel most at peace?
+What's something you hope your future family experiences?
+What's one thing you want to accomplish before you're 30?
+Do you think it's more important to be happy or successful?
+What's something you wish you could tell someone without worrying about their reaction?
+What makes you feel emotionally safe with someone?
+What's one thing you hope people remember about you?
+What's something you are currently struggling to figure out?
+What's one belief that has become more important to you as you've grown up?
+What's something you hope your future self is proud of?
+Do you think it's harder to forgive someone else or forgive yourself?
+What's one fear you hope to overcome?
+What does being a good person mean to you?
+What's something you want to experience that money can't buy?
+What's something that gives your life meaning?
+What do you think is the hardest part of growing up?
+What's one thing you wish you could change about the world?
+What's something you find difficult to talk about?
+When was the last time you felt genuinely proud of yourself?
+What's one thing you hope to learn from the people you meet?
+What does being understood look like to you?
+What's something you are scared to lose?
+Do you think people can love each other and still not be right for each other?
+What's one thing you wish you could tell your parents?
+What does a healthy friendship look like to you?
+What's something you want to be remembered for doing?
+What's a lesson you hope you never have to learn the hard way?
+What do you think matters more: the person you are or the things you achieve?
+What's one thing you wish you could spend less time worrying about?
+What does unconditional support look like to you?
+What's something you hope to do that would make your younger self proud?
+What's something that makes you feel hopeful about the future?
+What do you think makes someone emotionally mature?
+What's one thing you would never want to lose about your childhood?
+What's something you wish you had more courage to say?
+What does commitment mean to you?
+What's one thing that makes life feel worthwhile?
+What's something you wish people were more honest about?
+Do you think being vulnerable is a sign of strength?
+What's something you want to get better at communicating?
+What kind of people bring out the best in you?
+What's one thing you hope to accomplish that would make a difference to others?
+What's something you believe everyone deserves?
+What's one experience that changed how you view the world?
+What's something you want to be more intentional about?
+What do you think makes a relationship last?
+What's one thing you think people should never take for granted?
+What's something you want to learn about yourself?
+What do you hope your life looks like ten years from now?
+What's one thing you wish you could tell someone who is struggling?
+What's something you find difficult to forgive?
+What does being truly seen by another person mean to you?
+What's one thing you would want your future children to learn from you?
+What's something you hope to experience with someone you love?
+What's one thing that makes you feel grateful?
+What do you think is the difference between being alone and being lonely?
+What's something you wish you could stop being afraid of?
+What's one promise you want to make to your future self?
+What's something you think is more important than popularity?
+What do you want people to feel after spending time with you?
+What's one thing you have learned about love from watching other people?
+What's something you wish you could understand about life?
+What's one thing you would never want to sacrifice for someone else?
+What's something that makes you feel like your life is moving in the right direction?
+What do you think makes someone a genuinely good friend?
+What's one thing you hope to do differently from your parents?
+What's something you want to be brave enough to pursue?
+What's a part of your life that you wish people understood better?
+What's one thing that makes you feel connected to other people?
+What's something you hope never becomes normal in society?
+What's one thing you think is worth fighting for?
+What do you think is the most important thing to understand before entering a relationship?
+What's something you would want someone to know before they fall in love with you?
+What's one thing that makes you feel truly appreciated?
+What do you think people should prioritize more in life?
+What's a dream you would pursue if you knew you couldn't fail?
+What's something you hope to look back on and feel proud of?
+What does growing together with someone mean to you?
+What's something you think is difficult but necessary in a healthy relationship?
+What's one thing you hope the people closest to you never doubt?
+If you could ask your future self one question, what would it be?
+What's something you wish someone would understand without you having to explain it?
+What's one thing you hope we never stop talking about?
+What's something you've wanted to tell me but haven't found the right moment?
+If this were our last conversation for a long time, what would you want me to remember?`}
+];
+// Build flat list: id = question number (1-500)
+const Q=[];LEVELS.forEach(L=>{L.q.trim().split("\n").forEach((t,i)=>Q.push({id:(L.n-1)*100+i+1,lv:L.n,t:t.trim()}))});
+const byId=Object.fromEntries(Q.map(q=>[q.id,q]));
+
+/* ---------- STATE (saved in this browser) ---------- */
+const KEY="talk-deck-v1";
+let S={level:"1",asked:[],cur:null};
+try{const v=JSON.parse(localStorage.getItem(KEY)||"null");if(v)S=Object.assign(S,v)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const askedSet=()=>new Set(S.asked.map(a=>a.id));
+const inLevel=q=>S.level==="all"||String(q.lv)===S.level;
+const pool=()=>{const a=askedSet();return Q.filter(q=>inLevel(q)&&!a.has(q.id))};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function renderTabs(){
+ $("tabs").innerHTML=LEVELS.map(L=>`<button data-l="${L.n}" class="${S.level===String(L.n)?"on":""}">Level ${L.n}</button>`).join("")+`<button data-l="all" class="${S.level==="all"?"on":""}">All Levels</button>`;
+}
+function renderInfo(){
+ const L=LEVELS.find(l=>String(l.n)===S.level);
+ $("lvName").textContent=L?`Level ${L.n}: ${L.name}`:"All Levels Mixed";
+ $("lvSub").textContent=L?L.sub:"Every level shuffled together, from icebreakers to the deep end.";
+ const total=Q.filter(inLevel).length,left=pool().length;
+ $("count").textContent=`${left} Of ${total} Left`;
+ $("prog").style.width=((total-left)/total*100)+"%";
+ $("openAsked").textContent=`Asked (${S.asked.length})`;
+ document.body.dataset.l=S.level;
+}
+function renderCard(anim){
+ const t=$("table");const q=S.cur!=null?byId[S.cur]:null;
+ const left=pool().length;
+ const deck=left>1?`<div class="deck d2"></div><div class="deck d1"></div>`:left===1?`<div class="deck d1"></div>`:"";
+ if(!q){
+  t.innerHTML=left?`${deck}<button class="card ${anim?"in":""}" id="cardBtn" aria-label="Draw a card"><div class="top"><span>Talk Deck</span><span>${left} cards</span></div><div class="q">Tap to draw your first card.</div><div class="bot"><span>Level ${S.level==="all"?"Mix":S.level}</span><span></span></div></button>`
+   :`<div class="done"><b>You've asked every card in this level.</b>Pick another level above, or open "Asked" to bring cards back.</div>`;
+ }else{
+  const L=LEVELS[q.lv-1];const isAsked=askedSet().has(q.id);
+  t.innerHTML=`${deck}<button class="card ${anim?"in":""} ${isAsked?"asked":""}" id="cardBtn" style="--lc:${L.c}" aria-live="polite"><div class="top"><span><span class="dot"></span>Level ${L.n} · ${esc(L.name)}</span><span>#${String(q.id).padStart(3,"0")}</span></div><div class="q">${esc(q.t)}</div><div class="bot"><span>${isAsked?"":"Tap for another card"}</span><b>${isAsked?"Asked ✓":""}</b></div></button>`;
+ }
+ const cur=q&&!askedSet().has(q.id);
+ $("asked").disabled=!cur;$("skip").disabled=!cur||left<2;
+ $("draw").disabled=!left&&!q;
+ $("draw").textContent=q?"Next Card":"Draw A Card";
+}
+function renderList(){
+ const items=[...S.asked].reverse().filter(a=>S.level==="all"||String(byId[a.id]?.lv)===S.level);
+ $("list").innerHTML=items.length?items.map(a=>`<div class="item"><span class="num">#${String(a.id).padStart(3,"0")}</span><span>${esc(byId[a.id]?.t||"")}</span><button class="undo" data-undo="${a.id}">Put Back</button></div>`).join("")
+  :`<p class="empty">No cards asked yet${S.level==="all"?"":" in this level"}. Draw a card and tap "Mark Asked" after you've talked about it.</p>`;
+}
+function render(anim){renderTabs();renderInfo();renderCard(anim);if($("drawer").classList.contains("open"))renderList()}
+
+function draw(){
+ const p=pool().filter(q=>q.id!==S.cur);
+ const all=pool();
+ const from=p.length?p:all;
+ if(!from.length){S.cur=null;save();render();return}
+ S.cur=from[Math.floor(Math.random()*from.length)].id;save();render(true);
+}
+function markAsked(){
+ if(S.cur==null||askedSet().has(S.cur))return;
+ S.asked.push({id:S.cur,at:Date.now()});save();draw();
+}
+
+/* ---------- EVENTS ---------- */
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.level=b.dataset.l;
+ const q=S.cur!=null?byId[S.cur]:null;if(!q||!inLevel(q)||askedSet().has(q.id))S.cur=null;save();render()});
+$("draw").onclick=draw;
+$("skip").onclick=draw;
+$("asked").onclick=markAsked;
+$("table").addEventListener("click",e=>{if(e.target.closest("#cardBtn"))draw()});
+document.addEventListener("keydown",e=>{if(e.target.closest("button,input,textarea")&&e.key===" ")return;
+ if(e.key===" "){e.preventDefault();draw()}else if(e.key.toLowerCase()==="a")markAsked();else if(e.key==="Escape")closeDrawer()});
+const openDrawer=()=>{renderList();$("drawer").classList.add("open");$("scrim").classList.add("open")};
+const closeDrawer=()=>{$("drawer").classList.remove("open");$("scrim").classList.remove("open");$("confirm").classList.remove("open")};
+$("openAsked").onclick=openDrawer;$("closeAsked").onclick=closeDrawer;$("scrim").onclick=closeDrawer;
+$("list").addEventListener("click",e=>{const b=e.target.closest("[data-undo]");if(!b)return;const id=+b.dataset.undo;S.asked=S.asked.filter(a=>a.id!==id);save();render();renderList()});
+let pendingReset=null;
+const ask=(txt,fn)=>{pendingReset=fn;$("confirmText").textContent=txt;$("confirm").classList.add("open")};
+$("resetLevel").onclick=()=>{if(S.level==="all")return ask("Bring back every asked card in all levels?",()=>{S.asked=[]});const L=S.level;ask(`Bring back every asked card in Level ${L}?`,()=>{S.asked=S.asked.filter(a=>String(byId[a.id]?.lv)!==L)})};
+$("resetAll").onclick=()=>ask("Bring back every asked card in all five levels?",()=>{S.asked=[]});
+$("yes").onclick=()=>{if(pendingReset)pendingReset();pendingReset=null;S.cur=null;save();$("confirm").classList.remove("open");render();renderList()};
+$("no").onclick=()=>{pendingReset=null;$("confirm").classList.remove("open")};
+
+render();
+}
+</script>
+</body>
+</html>
